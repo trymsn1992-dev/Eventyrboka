@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480">
+  <!-- Kamelen Jon («kameleon»): a camel whose colours keep shifting. -->
+  <defs>
+    <linearGradient id="skin" gradientUnits="userSpaceOnUse" x1="60" y1="120" x2="440" y2="400">
+      <stop offset="0" stop-color="#34d399">
+        <animate attributeName="stop-color" dur="9s" repeatCount="indefinite"
+          values="#34d399;#facc15;#fb7185;#a78bfa;#38bdf8;#34d399"/>
+      </stop>
+      <stop offset="0.5" stop-color="#facc15">
+        <animate attributeName="stop-color" dur="9s" repeatCount="indefinite"
+          values="#facc15;#fb7185;#a78bfa;#38bdf8;#34d399;#facc15"/>
+      </stop>
+      <stop offset="1" stop-color="#fb7185">
+        <animate attributeName="stop-color" dur="9s" repeatCount="indefinite"
+          values="#fb7185;#a78bfa;#38bdf8;#34d399;#facc15;#fb7185"/>
+      </stop>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="28"/>
+    </filter>
+    <path id="star" d="M0 -14 L3.5 -3.5 L14 0 L3.5 3.5 L0 14 L-3.5 3.5 L-14 0 L-3.5 -3.5 Z"/>
+  </defs>
+
+  <rect width="480" height="480" fill="#ffffff"/>
+  <!-- A watercolour wash behind him, like the other hero cards. -->
+  <g filter="url(#soft)" opacity="0.55">
+    <circle cx="150" cy="170" r="95" fill="#a7f3d0"/>
+    <circle cx="330" cy="190" r="100" fill="#fde68a"/>
+    <circle cx="250" cy="320" r="110" fill="#fbcfe8"/>
+    <circle cx="110" cy="330" r="70" fill="#bae6fd"/>
+  </g>
+
+  <ellipse cx="240" cy="412" rx="150" ry="13" fill="#1f2937" opacity="0.10"/>
+
+  <!-- Far legs -->
+  <g>
+    <rect x="168" y="300" width="30" height="108" rx="15" fill="url(#skin)"/>
+    <rect x="304" y="300" width="30" height="108" rx="15" fill="url(#skin)"/>
+    <rect x="168" y="300" width="30" height="108" rx="15" fill="#1f2937" opacity="0.18"/>
+    <rect x="304" y="300" width="30" height="108" rx="15" fill="#1f2937" opacity="0.18"/>
+  </g>
+
+  <!-- The curled chameleon tail -->
+  <path d="M126 288 C84 284 58 310 68 338 C76 360 110 360 110 338 C110 322 90 320 88 334"
+        fill="none" stroke="url(#skin)" stroke-width="17" stroke-linecap="round"/>
+
+  <!-- Neck -->
+  <path d="M318 282 C366 268 346 200 366 150" fill="none" stroke="url(#skin)" stroke-width="50" stroke-linecap="round"/>
+
+  <!-- Body and the two humps -->
+  <ellipse cx="230" cy="290" rx="116" ry="62" fill="url(#skin)"/>
+  <path d="M124 280 C128 170 204 168 218 246 C228 170 300 172 312 276 Z" fill="url(#skin)"/>
+
+  <!-- Near legs -->
+  <rect x="138" y="304" width="32" height="110" rx="16" fill="url(#skin)"/>
+  <rect x="276" y="304" width="32" height="110" rx="16" fill="url(#skin)"/>
+  <ellipse cx="154" cy="412" rx="21" ry="9" fill="#1f2937" opacity="0.28"/>
+  <ellipse cx="292" cy="412" rx="21" ry="9" fill="#1f2937" opacity="0.28"/>
+
+  <!-- Chameleon spots -->
+  <g fill="#ffffff" opacity="0.38">
+    <circle cx="165" cy="218" r="13"/>
+    <circle cx="192" cy="250" r="8"/>
+    <circle cx="262" cy="214" r="14"/>
+    <circle cx="288" cy="250" r="8"/>
+    <circle cx="215" cy="296" r="11"/>
+    <circle cx="255" cy="318" r="7"/>
+    <circle cx="170" cy="300" r="7"/>
+    <circle cx="352" cy="222" r="7"/>
+    <circle cx="96" cy="318" r="5"/>
+  </g>
+
+  <!-- Head -->
+  <ellipse cx="346" cy="104" rx="11" ry="20" transform="rotate(-28 346 104)" fill="url(#skin)"/>
+  <ellipse cx="384" cy="138" rx="52" ry="36" transform="rotate(-8 384 138)" fill="url(#skin)"/>
+  <ellipse cx="422" cy="152" rx="30" ry="24" fill="url(#skin)"/>
+  <ellipse cx="422" cy="152" rx="30" ry="24" fill="#ffffff" opacity="0.22"/>
+  <!-- A little crest, like a chameleon's -->
+  <path d="M352 112 C360 84 392 82 402 106" fill="none" stroke="url(#skin)" stroke-width="12" stroke-linecap="round"/>
+
+  <!-- The big round chameleon eye -->
+  <circle cx="378" cy="128" r="19" fill="#ffffff" opacity="0.45"/>
+  <circle cx="378" cy="128" r="12" fill="#ffffff"/>
+  <circle cx="381" cy="128" r="6.5" fill="#1f2937"/>
+  <circle cx="383.5" cy="125.5" r="2.2" fill="#ffffff"/>
+
+  <circle cx="437" cy="144" r="2.6" fill="#1f2937" opacity="0.6"/>
+  <path d="M404 162 Q422 176 442 160" fill="none" stroke="#1f2937" stroke-width="3.5" stroke-linecap="round" opacity="0.75"/>
+  <circle cx="398" cy="156" r="8" fill="#fb7185" opacity="0.45"/>
+
+  <!-- Sparkles -->
+  <g fill="#fbbf24">
+    <use href="#star" transform="translate(96 120)">
+      <animate attributeName="opacity" values="1;0.2;1" dur="2.4s" repeatCount="indefinite"/>
+    </use>
+    <use href="#star" transform="translate(432 64) scale(0.7)">
+      <animate attributeName="opacity" values="0.2;1;0.2" dur="3s" repeatCount="indefinite"/>
+    </use>
+    <use href="#star" transform="translate(60 228) scale(0.55)">
+      <animate attributeName="opacity" values="0.3;1;0.3" dur="2s" repeatCount="indefinite"/>
+    </use>
+    <use href="#star" transform="translate(244 96) scale(0.6)">
+      <animate attributeName="opacity" values="1;0.3;1" dur="2.8s" repeatCount="indefinite"/>
+    </use>
+  </g>
+</svg>

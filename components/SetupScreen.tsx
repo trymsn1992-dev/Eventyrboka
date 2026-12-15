@@ -73,7 +73,7 @@ export const HERO_ART: Record<string, string> = {
 // Heroes that are on their way: shown in the picker, but not to be picked.
 // They are not in CHARACTERS, so the server does not know them either.
 // Kamelen Jon is a play on «kameleon», hence the many colours of his card.
-const COMING_HEROES = [{ name: "Kamelen Jon", when: "Kommer i januar", emoji: "🐪" }];
+const COMING_HEROES = [{ name: "Kamelen Jon", when: "Kommer i januar", art: "/velger/jon.svg" }];
 
 export const MORAL_ART: Record<string, string> = {
   "Det lønner seg å dele": "/velger/dele.webp",
@@ -587,11 +587,8 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                   aria-label={`${hero.name} – ${hero.when.toLowerCase()}`}
                   className="relative p-2 sm:p-3 rounded-2xl border-2 border-dashed border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 flex flex-col items-center text-center gap-2 cursor-default select-none"
                 >
-                  <div
-                    aria-hidden="true"
-                    className="w-full aspect-square rounded-xl overflow-hidden flex items-center justify-center bg-gradient-to-br from-emerald-200 via-amber-200 to-pink-300"
-                  >
-                    <span className="text-6xl sm:text-7xl opacity-80">{hero.emoji}</span>
+                  <div className="w-full aspect-square rounded-xl bg-white overflow-hidden flex items-center justify-center">
+                    <img src={hero.art} alt="" width={480} height={480} className="w-full h-full object-cover" />
                   </div>
                   <span className="pb-1">
                     <span className="block text-sm sm:text-base font-bold leading-tight opacity-60">{hero.name}</span>
