@@ -70,6 +70,11 @@ export const HERO_ART: Record<string, string> = {
   "Super-sneglen Sivert": "/velger/sivert.webp",
 };
 
+// Heroes that are on their way: shown in the picker, but not to be picked.
+// They are not in CHARACTERS, so the server does not know them either.
+// Kamelen Jon is a play on «kameleon», hence the many colours of his card.
+const COMING_HEROES = [{ name: "Kamelen Jon", when: "Kommer i januar", emoji: "🐪" }];
+
 export const MORAL_ART: Record<string, string> = {
   "Det lønner seg å dele": "/velger/dele.webp",
   "Fokuser på det du kan påvirke": "/velger/pavirke.webp",
@@ -575,6 +580,27 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                   </button>
                 );
               })}
+              {COMING_HEROES.map((hero) => (
+                <div
+                  key={hero.name}
+                  role="group"
+                  aria-label={`${hero.name} – ${hero.when.toLowerCase()}`}
+                  className="relative p-2 sm:p-3 rounded-2xl border-2 border-dashed border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 flex flex-col items-center text-center gap-2 cursor-default select-none"
+                >
+                  <div
+                    aria-hidden="true"
+                    className="w-full aspect-square rounded-xl overflow-hidden flex items-center justify-center bg-gradient-to-br from-emerald-200 via-amber-200 to-pink-300"
+                  >
+                    <span className="text-6xl sm:text-7xl opacity-80">{hero.emoji}</span>
+                  </div>
+                  <span className="pb-1">
+                    <span className="block text-sm sm:text-base font-bold leading-tight opacity-60">{hero.name}</span>
+                    <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-200 text-[11px] sm:text-xs font-bold leading-snug">
+                      {hero.when}
+                    </span>
+                  </span>
+                </div>
+              ))}
               {/* The heroes the family has made themselves, to pick again. */}
               {heroes.map((hero) => {
                 const isSelected = ownHeroPicked && ownHero?.token === hero.token;
