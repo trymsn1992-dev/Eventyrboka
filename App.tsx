@@ -50,6 +50,8 @@ import {
   insightWho,
 } from './services/insight';
 import { logEvent, logStoryStarted } from './services/analytics';
+import { useFold } from './services/fold';
+import { FoldCover } from './components/FoldCover';
 import { AlertCircle, CheckCircle2, Loader2, MessageSquare, Sun, Moon } from 'lucide-react';
 
 const FEEDBACK_URL = 'https://grinas.typeform.com/to/sFjrTX2j';
@@ -1011,8 +1013,15 @@ const App: React.FC = () => {
 
   const isReading = view === 'reading';
 
+  // On a phone that folds, the story waits behind its cover until the phone
+  // is opened (services/fold.ts). «Les her likevel» reads it folded after all.
+  const fold = useFold();
+  const [readFolded, setReadFolded] = useState(false);
+  useEffect(() => setReadFolded(false), [storyMeta?.seed]);
+  const coverTitle = bookExtras?.title || (options ? `Eventyret om ${options.character}` : 'Magiboka');
+
   return (
-    <div className={`min-h-screen ${isReading ? 'lg:h-screen lg:overflow-hidden' : ''} bg-[#e8e6e1] dark:bg-[#15161a] text-gray-900 dark:text-gray-100 transition-colors flex flex-col`}>
+    <div className={`min-h-screen ${isReading ? 'bk:h-screen bk:overflow-hidden' : ''} bg-[#e8e6e1] dark:bg-[#15161a] text-gray-900 dark:text-gray-100 transition-colors flex flex-col`}>
       {/* Chrome (the header) only outside the story.
           Reading gets the full viewport for the book, with a small
           floating Hjem button in the corner as the only control. */}
@@ -1115,7 +1124,7 @@ const App: React.FC = () => {
         </div>
       )}
 
-      <main className={`flex-grow flex items-center justify-center relative ${isReading ? 'lg:p-4' : 'p-4 md:p-8 items-start'}`}>
+      <main className={`flex-grow flex items-center justify-center relative ${isReading ? 'bk:p-4 fold:p-2 fold:items-end' : 'p-4 md:p-8 items-start'}`}>
         {error && (
            <div className="fixed top-20 left-1/2 transform -translate-x-1/2 z-50 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded flex items-center shadow-lg">
              <AlertCircle className="w-5 h-5 mr-2" />
@@ -1264,6 +1273,15 @@ const App: React.FC = () => {
             onOpenWishes={openWishes}
           />
         ) : null}
+
+        {isReading && currentSegment && fold !== 'none' && !(fold === 'closed' && readFolded) && (
+          <FoldCover
+            key={storyMeta?.seed ?? 'bok'}
+            fold={fold}
+            title={coverTitle}
+            onReadClosed={() => setReadFolded(true)}
+          />
+        )}
 
         {isReading && printing && <PrintDialog story={printing} onClose={() => setPrinting(null)} />}
 

@@ -12,7 +12,19 @@
       // Dark is the default; localStorage("magiboka_theme") holds the choice
       // of someone who has switched. App.tsx reads the class on mount and
       // keeps it in sync with the chosen theme.
-      tailwind.config = { darkMode: 'class' };
+      //
+      // `bk:` is the open book: wide screens, and a folding phone that is
+      // opened (html.fold-open, set by services/fold.ts). `fold:` is only
+      // the opened folding phone.
+      tailwind.config = {
+        darkMode: 'class',
+        plugins: [
+          function (api) {
+            api.addVariant('bk', ['@media (min-width: 1024px)', 'html.fold-open &']);
+            api.addVariant('fold', 'html.fold-open &');
+          },
+        ],
+      };
       // Pre-apply the theme before React renders so the page doesn't
       // flash the wrong background on cold load.
       (function () {

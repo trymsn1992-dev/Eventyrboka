@@ -7,6 +7,7 @@ import { generateSpeech } from '../services/geminiService';
 import { IllustrationLoader } from './IllustrationLoader';
 import { logEvent } from '../services/analytics';
 import { insightError, insightRated, insightReadAloud } from '../services/insight';
+import { currentFold, useFold } from '../services/fold';
 
 const FEEDBACK_URL = 'https://grinas.typeform.com/to/sFjrTX2j';
 
@@ -103,9 +104,13 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
   const [chunksRevealed, setChunksRevealed] = useState(1);
   // Desktop readers get the whole paragraph; the sentence-at-a-time frame is
   // for small screens where text has to compete with the illustration.
-  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+  // An opened folding phone is read like a desktop: the book lies open.
+  // (The `bk:` styles are the wide-screen ones; see index.html.)
+  const fold = useFold();
+  const [isWide, setIsDesktop] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
   );
+  const isDesktop = isWide || fold === 'open';
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const mql = window.matchMedia('(min-width: 1024px)');
@@ -433,17 +438,19 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
     {/* The page turn on wide screens is built here (see BookPage below),
         outside the book, so the lifted page is not cut off at its edges. */}
     <div data-turn-layer aria-hidden="true" className="turn-layer" />
-    <div data-book className="relative flex flex-col lg:flex-row w-full lg:h-[90vh] h-auto bg-[#fdfbf7] dark:bg-gray-800 lg:rounded-r-3xl lg:rounded-l-md book-shadow lg:overflow-hidden lg:border-r-4 border-gray-200 dark:border-gray-700">
+    <div data-book className="relative flex flex-col bk:flex-row w-full bk:h-[90vh] fold:h-[calc(100dvh-4rem)] h-auto bg-[#fdfbf7] dark:bg-gray-800 bk:rounded-r-3xl bk:rounded-l-md fold:rounded-2xl book-shadow bk:overflow-hidden bk:border-r-4 fold:border-r-0 border-gray-200 dark:border-gray-700">
 
       {/* Book Spine visual - Hidden on Mobile to save space */}
-      <div className="hidden lg:block absolute left-0 top-0 bottom-0 w-6 md:w-10 bg-gradient-to-r from-gray-300 via-gray-100 to-[#fdfbf7] dark:from-gray-950 dark:via-gray-900 dark:to-gray-800 z-10 shadow-inner"></div>
+      <div className="hidden bk:block fold:hidden absolute left-0 top-0 bottom-0 w-6 md:w-10 bg-gradient-to-r from-gray-300 via-gray-100 to-[#fdfbf7] dark:from-gray-950 dark:via-gray-900 dark:to-gray-800 z-10 shadow-inner"></div>
+      {/* A folding phone has its fold down the middle: that is the spine. */}
+      <div aria-hidden="true" className="hidden fold:block absolute inset-y-0 left-1/2 -ml-5 w-10 z-10 pointer-events-none bg-gradient-to-r from-transparent via-black/15 to-transparent"></div>
       
       {/* Content Container */}
       
         {/* Left Page: Illustration (Top on Mobile) */}
-        <div data-book-left className={`w-full ${isGenerating ? 'lg:w-3/5' : 'lg:w-1/2'} lg:p-8 lg:ml-10 z-0 flex items-center justify-center bg-opacity-50 relative lg:border-r border-gray-200 dark:border-gray-700 border-dashed lg:page-curl bg-indigo-50/30 dark:bg-indigo-950/20 transition-all duration-500 ease-out`}>
-          <div className="w-full h-full flex flex-col items-center justify-center lg:border-4 lg:border-double lg:border-indigo-100 dark:lg:border-indigo-900 lg:rounded-lg lg:p-6 lg:bg-white dark:lg:bg-gray-900 lg:shadow-inner">
-             <div className={`relative w-full flex-none lg:flex-1 bg-white dark:bg-gray-900 lg:bg-gray-50 dark:lg:bg-gray-900 lg:rounded-md overflow-hidden flex items-center justify-center lg:shadow-none min-h-[280px] ${isGenerating ? 'h-[70vh]' : 'h-[58vh]'} max-h-[133.34vw] lg:h-auto lg:max-h-full transition-all duration-500 ease-out`}>
+        <div data-book-left className={`w-full ${isGenerating ? 'bk:w-3/5' : 'bk:w-1/2'} bk:p-8 fold:p-4 bk:ml-10 fold:ml-0 z-0 flex items-center justify-center bg-opacity-50 relative bk:border-r border-gray-200 dark:border-gray-700 border-dashed bk:page-curl bg-indigo-50/30 dark:bg-indigo-950/20 transition-all duration-500 ease-out`}>
+          <div className="w-full h-full flex flex-col items-center justify-center bk:border-4 bk:border-double bk:border-indigo-100 dark:bk:border-indigo-900 bk:rounded-lg bk:p-6 fold:p-3 bk:bg-white dark:bk:bg-gray-900 bk:shadow-inner">
+             <div className={`relative w-full flex-none bk:flex-1 bg-white dark:bg-gray-900 bk:bg-gray-50 dark:bk:bg-gray-900 bk:rounded-md overflow-hidden flex items-center justify-center bk:shadow-none min-h-[280px] ${isGenerating ? 'h-[70vh]' : 'h-[58vh]'} max-h-[133.34vw] bk:h-auto bk:max-h-full transition-all duration-500 ease-out`}>
                 {/* The loader stays mounted while the image loads so the
                     animation keeps running; it fades out as the image fades in. */}
                 <div
@@ -457,43 +464,43 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
                     alt={segment.illustrationPrompt}
                     // On a phone the picture fills the width; a little is cut
                     // off top and bottom rather than leaving bars at the sides.
-                    className="relative w-full h-full object-cover lg:object-contain"
+                    className="relative w-full h-full object-cover bk:object-contain"
                   />
                 )}
              </div>
-             <div className="my-2 lg:mb-0 lg:mt-4 text-indigo-300 text-xs lg:text-sm font-serif italic text-center">
+             <div className="my-2 bk:mb-0 bk:mt-4 text-indigo-300 text-xs bk:text-sm font-serif italic text-center">
                 Side {pageNumber}
              </div>
           </div>
         </div>
 
         {/* Right Page: Text and Choices (Bottom on Mobile) */}
-        <div data-book-right className={`w-full ${isGenerating ? 'lg:w-2/5' : 'lg:w-1/2'} bg-[#fdfbf7] dark:bg-gray-800 relative flex flex-col lg:h-full transition-all duration-500 ease-out`}>
+        <div data-book-right className={`w-full ${isGenerating ? 'bk:w-2/5' : 'bk:w-1/2'} bg-[#fdfbf7] dark:bg-gray-800 relative flex flex-col bk:h-full transition-all duration-500 ease-out`}>
 
           {/* Waiting Panel - only when generating with no choice picked yet
               (legacy fallback; the Neste-side button handles the main case). */}
           {isGenerating && (
-            <div className="h-full flex flex-col items-center justify-center px-6 py-8 lg:p-8 text-center min-h-[280px]">
-              <div className="w-full max-w-sm bg-white dark:bg-gray-900 border-2 border-indigo-100 dark:border-indigo-900 rounded-2xl p-5 lg:p-6 shadow-md mb-5 lg:mb-6">
-                <p className="text-[11px] lg:text-xs uppercase tracking-widest text-indigo-400 font-bold mb-3">
+            <div className="h-full flex flex-col items-center justify-center px-6 py-8 bk:p-8 text-center min-h-[280px]">
+              <div className="w-full max-w-sm bg-white dark:bg-gray-900 border-2 border-indigo-100 dark:border-indigo-900 rounded-2xl p-5 bk:p-6 shadow-md mb-5 bk:mb-6">
+                <p className="text-[11px] bk:text-xs uppercase tracking-widest text-indigo-400 font-bold mb-3">
                   — Mens dere venter —
                 </p>
-                <h3 className="text-lg lg:text-2xl font-serif font-bold text-indigo-800 dark:text-indigo-100 mb-3 leading-snug">
+                <h3 className="text-lg bk:text-2xl font-serif font-bold text-indigo-800 dark:text-indigo-100 mb-3 leading-snug">
                   {waitQuestion}
                 </h3>
-                <p className="text-xs lg:text-sm text-gray-500 italic">
+                <p className="text-xs bk:text-sm text-gray-500 italic">
                   Se på bildet sammen og snakk om det!
                 </p>
               </div>
 
               <div className="flex items-center gap-2 text-indigo-600 mb-3">
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span className="text-sm lg:text-base font-serif italic">
+                <span className="text-sm bk:text-base font-serif italic">
                   {waitMessage}
                 </span>
               </div>
 
-              <div className="w-40 lg:w-48 h-2 bg-gray-200 rounded-full overflow-hidden border border-gray-300/50 shadow-inner">
+              <div className="w-40 bk:w-48 h-2 bg-gray-200 rounded-full overflow-hidden border border-gray-300/50 shadow-inner">
                 <div
                   className="h-full bg-gradient-to-r from-indigo-300 via-purple-300 to-indigo-400 rounded-full transition-all duration-300 ease-out"
                   style={{ width: `${waitProgress}%` }}
@@ -533,9 +540,9 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
           
           {/* Scrollable content container (hidden while next page is generating) */}
           {!isGenerating && (
-          <div className="flex-1 px-4 pt-2 pb-6 lg:p-12 lg:overflow-y-auto" ref={textContainerRef}>
+          <div className="flex-1 px-4 pt-2 pb-6 bk:p-12 fold:p-5 bk:overflow-y-auto" ref={textContainerRef}>
             
-            <div className="mb-6 lg:mb-10">
+            <div className="mb-6 bk:mb-10">
               <style>{`
                 @keyframes chunkSwap { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
                 @keyframes nudgeDown { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
@@ -543,14 +550,14 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
               `}</style>
               {isDesktop ? (
                 // Desktop: full paragraph, no tap-to-advance, no progress dots.
-                <div className="rounded-2xl px-5 py-6 lg:px-7 lg:py-8">
+                <div className="rounded-2xl px-5 py-6 bk:px-7 bk:py-8 fold:px-2 fold:py-3">
                   {arrivedVia && (
-                    <p className="text-[11px] lg:text-xs uppercase tracking-widest text-indigo-400 font-bold mb-3">
+                    <p className="text-[11px] bk:text-xs uppercase tracking-widest text-indigo-400 font-bold mb-3">
                       Du valgte: {arrivedVia}
                     </p>
                   )}
                   <p
-                    className="font-serif text-gray-800 dark:text-gray-100 leading-relaxed text-xl lg:text-2xl first-letter:text-5xl lg:first-letter:text-6xl first-letter:font-bold first-letter:text-indigo-600 dark:first-letter:text-indigo-300 first-letter:float-left first-letter:mr-3 first-letter:-mt-2"
+                    className="font-serif text-gray-800 dark:text-gray-100 leading-relaxed text-xl bk:text-2xl fold:text-xl first-letter:text-5xl bk:first-letter:text-6xl fold:first-letter:text-5xl first-letter:font-bold first-letter:text-indigo-600 dark:first-letter:text-indigo-300 first-letter:float-left first-letter:mr-3 first-letter:-mt-2"
                     style={{ whiteSpace: 'pre-line' }}
                   >
                     {activeSource}
@@ -750,7 +757,7 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
                   <div className="bg-green-100 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4">
                       <CheckCircle className="w-10 h-10 text-green-600" />
                   </div>
-                  <h3 className="text-2xl lg:text-3xl font-bold text-green-800 mb-3 font-serif">Snipp, snapp, snute!</h3>
+                  <h3 className="text-2xl bk:text-3xl font-bold text-green-800 mb-3 font-serif">Snipp, snapp, snute!</h3>
                   <p className="text-green-700 mb-8 text-lg">Eventyret er ute.</p>
                   
                   <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 justify-center px-4">
@@ -814,7 +821,7 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
                             aria-pressed={rating === star}
                           >
                             <Star
-                              className={`w-8 h-8 lg:w-10 lg:h-10 transition-colors ${
+                              className={`w-8 h-8 bk:w-10 bk:h-10 transition-colors ${
                                 active
                                   ? 'fill-yellow-400 text-yellow-400'
                                   : 'fill-transparent text-gray-300'
@@ -851,23 +858,23 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
                     aria-live="polite"
                     style={{ minHeight: choicesHeight.current || undefined }}
                   >
-                    <p className="text-[11px] lg:text-xs uppercase tracking-widest text-indigo-400 font-bold text-center">
+                    <p className="text-[11px] bk:text-xs uppercase tracking-widest text-indigo-400 font-bold text-center">
                       Du valgte: {waitingFor}
                     </p>
-                    <div className="w-full p-4 lg:p-5 rounded-xl lg:rounded-2xl border-2 bg-white border-indigo-100 text-gray-400 dark:bg-gray-700 dark:border-indigo-900 dark:text-gray-300 cursor-wait">
+                    <div className="w-full p-4 bk:p-5 rounded-xl bk:rounded-2xl border-2 bg-white border-indigo-100 text-gray-400 dark:bg-gray-700 dark:border-indigo-900 dark:text-gray-300 cursor-wait">
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-lg lg:text-xl font-serif">
+                        <span className="font-bold text-lg bk:text-xl font-serif">
                           {waitingFor === 'Avslutt historien' ? 'Siste side blir til…' : 'Neste side blir til…'}
                         </span>
                         <div className="rounded-full p-2 shrink-0 bg-indigo-50 dark:bg-gray-600">
-                          <Loader2 className="w-5 h-5 lg:w-6 lg:h-6 text-indigo-400 animate-spin" />
+                          <Loader2 className="w-5 h-5 bk:w-6 bk:h-6 text-indigo-400 animate-spin" />
                         </div>
                       </div>
                     </div>
                   </div>
                 ) : (
                 <div className="space-y-4" ref={choicesRef}>
-                  <p className="text-xs lg:text-sm uppercase tracking-widest text-indigo-400 font-bold mb-4 text-center">
+                  <p className="text-xs bk:text-sm uppercase tracking-widest text-indigo-400 font-bold mb-4 text-center">
                     {/* Page 1's choice is about looks (weather, a colour), not an action. */}
                     — {pageNumber === 1 ? 'Hva velger du?' : 'Hva vil du gjøre?'} —
                   </p>
@@ -875,27 +882,27 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
                     <button
                       key={idx}
                       onClick={() => onChoice(choice)}
-                      className={`w-full group relative p-4 lg:p-5 bg-white dark:bg-gray-700 border-2 ${
+                      className={`w-full group relative p-4 bk:p-5 bg-white dark:bg-gray-700 border-2 ${
                         segment.chosenIndex === idx
                           ? 'border-indigo-400 dark:border-indigo-400'
                           : 'border-indigo-100 dark:border-indigo-900'
-                      } rounded-xl lg:rounded-2xl hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 dark:hover:border-indigo-600 hover:shadow-lg transition-all duration-300 text-left group transform hover:-translate-y-1 active:scale-95`}
+                      } rounded-xl bk:rounded-2xl hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 dark:hover:border-indigo-600 hover:shadow-lg transition-all duration-300 text-left group transform hover:-translate-y-1 active:scale-95`}
                     >
                       <div className="flex items-center justify-between">
                         <div className="pr-4">
                           {/* Re-reading a saved story: mark what was picked last time. */}
                           {segment.chosenIndex === idx && (
-                            <p className="flex items-center gap-1 mb-1 text-[11px] lg:text-xs uppercase tracking-widest font-bold text-indigo-500 dark:text-indigo-300">
+                            <p className="flex items-center gap-1 mb-1 text-[11px] bk:text-xs uppercase tracking-widest font-bold text-indigo-500 dark:text-indigo-300">
                               <CheckCircle className="w-3.5 h-3.5" />
                               Valgt sist
                             </p>
                           )}
-                          <span className="font-bold text-gray-700 group-hover:text-indigo-800 dark:text-gray-100 dark:group-hover:text-white text-lg lg:text-xl font-serif">
+                          <span className="font-bold text-gray-700 group-hover:text-indigo-800 dark:text-gray-100 dark:group-hover:text-white text-lg bk:text-xl font-serif">
                             {choice.text}
                           </span>
                         </div>
                         <div className="bg-indigo-100 rounded-full p-2 group-hover:bg-indigo-200 transition-colors shrink-0">
-                          <ArrowRight className="w-5 h-5 lg:w-6 lg:h-6 text-indigo-600 group-hover:translate-x-1 transition-transform" />
+                          <ArrowRight className="w-5 h-5 bk:w-6 bk:h-6 text-indigo-600 group-hover:translate-x-1 transition-transform" />
                         </div>
                       </div>
                     </button>
@@ -904,7 +911,7 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
                     <div className="pt-4 flex justify-center">
                       <button
                         onClick={onWrapUp}
-                        className="text-xs lg:text-sm text-gray-400 hover:text-indigo-600 underline decoration-dotted underline-offset-4 transition-colors"
+                        className="text-xs bk:text-sm text-gray-400 hover:text-indigo-600 underline decoration-dotted underline-offset-4 transition-colors"
                         title="For voksne: hopp rett til slutten på neste side"
                       >
                         Avslutt historien på neste side
@@ -972,6 +979,8 @@ const pageKeyOf = (props: BookPageProps): string => `${props.pageNumber}|${props
 const WIDE = '(min-width: 1024px)';
 const mediaMatches = (query: string): boolean =>
   typeof window !== 'undefined' && window.matchMedia(query).matches;
+// The book lies open: a wide screen, or a folding phone that is opened.
+const liesOpen = (): boolean => mediaMatches(WIDE) || currentFold() === 'open';
 
 // A copy of an element as it looks right now. Scrolled content keeps its
 // place: the position is noted on the copy and put back by `settle` once the
@@ -1059,7 +1068,7 @@ export class BookPage extends React.Component<BookPageProps> {
     // A new page while the last turn is still running: that turn is over.
     this.endTurn?.();
     if (mediaMatches('(prefers-reduced-motion: reduce)')) return null;
-    if (mediaMatches(WIDE)) {
+    if (liesOpen()) {
       const left = this.part('book-left');
       const right = this.part('book-right');
       return left && right ? { kind: 'book', left: copyOf(left), right: copyOf(right) } : null;
