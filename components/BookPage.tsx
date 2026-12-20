@@ -4,7 +4,7 @@ import { Choice, StorySegment, wishCount } from '../types';
 import { Button } from './Button';
 import { ArrowDown, ArrowRight, ChevronLeft, ChevronRight, RefreshCw, CheckCircle, Sparkles, Save, Home, Printer, Volume2, Loader2, StopCircle, Music, Mic, MessageSquare, Star } from 'lucide-react';
 import { generateSpeech } from '../services/geminiService';
-import { IllustrationLoader } from './IllustrationLoader';
+import { IllustrationLoader, type LoaderHero } from './IllustrationLoader';
 import { logEvent } from '../services/analytics';
 import { insightError, insightRated, insightReadAloud } from '../services/insight';
 import { currentFold, useFold } from '../services/fold';
@@ -53,6 +53,8 @@ interface BookPageProps {
   // The choice that led to this page, shown as "Du valgte: …" above the text.
   arrivedVia?: string;
   isGenerating: boolean;
+  // The hero, shown with a 1-2-3 while the page's picture is drawn.
+  hero?: LoaderHero;
   pageNumber: number;
   totalPages?: number; // Total estimated pages
   // Read-aloud of a story costs one wish, once. True when this story has it.
@@ -76,6 +78,7 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
   waitingFor,
   arrivedVia,
   isGenerating,
+  hero,
   pageNumber,
   totalPages,
   readAloud,
@@ -456,7 +459,7 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
                 <div
                   className={`absolute inset-0 transition-opacity duration-700 ease-out ${hasImage ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
                 >
-                  <IllustrationLoader />
+                  <IllustrationLoader hero={hero} />
                 </div>
                 {hasImage && (
                   <img

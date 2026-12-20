@@ -3,7 +3,7 @@ import { SetupScreen } from './components/SetupScreen';
 import { BookPage } from './components/BookPage';
 import { ProfileScreen, SaveState } from './components/ProfileScreen';
 import { PlanScreen } from './components/PlanScreen';
-import { StoryMagic } from './components/StoryMagic';
+import { StoryMagic, heroPicture, heroShortName } from './components/StoryMagic';
 import { PrintDialog } from './components/PrintDialog';
 import { PrintBook } from './components/PrintBook';
 import { LoginBenefits, WishPanel, niceDate } from './components/Wishes';
@@ -369,6 +369,9 @@ const App: React.FC = () => {
   const sheetRef = useRef<Promise<string | undefined> | null>(null);
   // The same sheet once it has arrived, so it can follow the story to Vipps and back.
   const sheetValue = useRef<string | undefined>(undefined);
+  // True once the sheet is done (or failed): step 2 of the 1-2-3 shown while
+  // a picture is drawn (components/IllustrationLoader.tsx).
+  const [heroReady, setHeroReady] = useState(false);
   // Next-page requests, keyed by run + branch point + choice.
   const branchCache = useRef(new Map<string, Promise<StorySegment>>());
 
@@ -377,6 +380,7 @@ const App: React.FC = () => {
     branchCache.current.clear();
     sheetRef.current = null;
     sheetValue.current = undefined;
+    setHeroReady(false);
     setWaitingFor(null);
     setPrinting(null);
     setLoginGate(false);
@@ -399,7 +403,10 @@ const App: React.FC = () => {
         ? Promise.resolve<string | undefined>(ready)
         : generateCharacterSheet(opts.character, opts.artStyle, opts.heroToken)
       ).then(sheet => {
-        if (runRef.current === run) sheetValue.current = sheet;
+        if (runRef.current === run) {
+          sheetValue.current = sheet;
+          setHeroReady(true);
+        }
         return sheet;
       });
     }
@@ -687,6 +694,7 @@ const App: React.FC = () => {
     if (pending.sheet) {
       sheetRef.current = Promise.resolve(pending.sheet);
       sheetValue.current = pending.sheet;
+      setHeroReady(true);
     }
     setOptions(pending.options);
     setPlan(null);
@@ -960,6 +968,7 @@ const App: React.FC = () => {
     });
     if (story.plan?.characterSheetBase64) {
       sheetRef.current = Promise.resolve(story.plan.characterSheetBase64);
+      setHeroReady(true);
     }
 
     setOptions(storyOptions);
@@ -1297,6 +1306,11 @@ const App: React.FC = () => {
               waitingFor={waitingFor}
               arrivedVia={arrivedVia}
               isGenerating={isLoading}
+              hero={
+                options
+                  ? { picture: heroPicture(options), name: heroShortName(options.character), ready: heroReady }
+                  : undefined
+              }
               pageNumber={currentPageIndex + 1}
               totalPages={estimatedPages}
               readAloud={readAccess !== null}

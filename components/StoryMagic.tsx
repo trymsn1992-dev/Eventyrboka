@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, ScrollText, Sparkles } from 'lucide-react';
 import { DEFAULT_ART_STYLE, StoryOptions } from '../types';
-import { MORAL_ART, styleArt } from './SetupScreen';
+import { HERO_ART, MORAL_ART, styleArt } from './SetupScreen';
 import { loadOwnHero } from '../services/hero';
 import { cachedCollection } from '../services/samling';
 
@@ -11,7 +11,7 @@ import { cachedCollection } from '../services/samling';
 
 // The picture of the picked hero: a built-in hero in the picked drawing
 // style, or the sheet of a hero the family made themselves.
-const heroPicture = (options: StoryOptions): string | undefined => {
+export const heroPicture = (options: StoryOptions): string | undefined => {
   const builtIn = styleArt(options.character, options.artStyle ?? DEFAULT_ART_STYLE);
   if (builtIn) return builtIn;
   if (!options.heroToken) return undefined;
@@ -19,6 +19,11 @@ const heroPicture = (options: StoryOptions): string | undefined => {
   if (own && own.token === options.heroToken) return own.sheet;
   return cachedCollection().heroes.find(h => h.token === options.heroToken)?.sheet;
 };
+
+// What a child calls the hero: "Nils" for "Ninja-katten Nils". A hero the
+// family made themselves keeps the whole name they gave it.
+export const heroShortName = (character: string): string =>
+  HERO_ART[character] ? character.split(' ').pop() || character : character;
 
 // Stardust on its way from one of the two into the book. `side` is -1 for
 // the hero (on the left) and 1 for the moral (on the right).
