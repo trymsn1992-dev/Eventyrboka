@@ -1,5 +1,4 @@
 import React from 'react';
-import { Star } from 'lucide-react';
 
 // Watercolor "being drawn" placeholder.
 //
@@ -8,10 +7,9 @@ import { Star } from 'lucide-react';
 // so it reads as "the illustrator is at work" rather than "asset missing", and
 // a reader can move on to the next page without waiting for the image.
 //
-// With a hero, the hero is shown in the middle with a 1-2-3 under it. The
-// steps follow what has really happened, never a clock, so they can't run
-// ahead of the picture: 1 the story is written (always, once the page is
-// shown), 2 the hero's character sheet is done, 3 the picture itself.
+// With a hero, the hero is shown in the middle with "Du kan begynne å lese.
+// Bildet kommer straks." and three small dots. The dots follow what has
+// really happened, never a clock, so they can't run ahead of the picture.
 // Without a hero, a pencil traces faint sketch strokes.
 
 export interface LoaderHero {
@@ -19,55 +17,37 @@ export interface LoaderHero {
   picture?: string;
   // What a child calls the hero: "Nils".
   name: string;
-  // The character sheet is done (or failed): step 2.
+  // The character sheet is done (or failed): the second dot.
   ready: boolean;
 }
 
-const HeroSteps: React.FC<{ hero: LoaderHero }> = ({ hero }) => {
-  const steps = [
-    { label: 'Historien er klar', done: true },
-    { label: hero.ready ? `${hero.name} er klar` : `${hero.name} gjør seg klar`, done: hero.ready },
-    { label: 'Bildet males', done: false },
-  ];
-  const current = steps.findIndex(s => !s.done);
+const HeroWait: React.FC<{ hero: LoaderHero }> = ({ hero }) => {
+  // Three small dots, filled as the work is really done: the story (always,
+  // once the page is shown), the hero's character sheet, the picture itself.
+  const done = [true, hero.ready, false];
+  const current = done.indexOf(false);
   return (
-    <div className="relative z-10 flex flex-col items-center gap-4 bk:gap-6 w-full max-h-full px-4 py-3">
-      <div className="magiboka-float w-[52%] bk:w-[44%] max-w-[13rem] aspect-square rounded-3xl overflow-hidden bg-white shadow-lg ring-4 ring-white">
+    <div className="relative z-10 flex flex-col items-center gap-3 bk:gap-4 w-full px-6 text-center">
+      <div className="magiboka-float w-[40%] bk:w-[34%] max-w-[11rem] aspect-square rounded-3xl overflow-hidden bg-white/90 shadow-sm">
         {hero.picture && (
           <img src={hero.picture} alt={hero.name} className="w-full h-full object-contain" />
         )}
       </div>
-      <ol
-        className="flex items-start justify-center gap-2 w-full max-w-xs"
-        aria-live="polite"
-        aria-label={`Steg ${current + 1} av ${steps.length}: ${steps[current].label}`}
-      >
-        {steps.map((s, i) => (
-          <li key={s.label} className="flex-1 min-w-0 flex flex-col items-center gap-1.5 text-center">
-            <span
-              className={`relative w-10 h-10 bk:w-12 bk:h-12 rounded-full flex items-center justify-center font-serif font-bold text-lg bk:text-xl transition-colors duration-500 ${
-                s.done
-                  ? 'bg-amber-400 text-white shadow-md'
-                  : i === current
-                    ? 'bg-white text-indigo-600 ring-[3px] ring-indigo-400'
-                    : 'bg-white/70 text-indigo-300 ring-2 ring-indigo-100'
-              }`}
-            >
-              {i === current && (
-                <span className="magiboka-ring absolute inset-0 rounded-full ring-[3px] ring-indigo-300" aria-hidden="true" />
-              )}
-              {s.done ? <Star className="w-5 h-5 bk:w-6 bk:h-6 fill-white" aria-hidden="true" /> : i + 1}
-            </span>
-            <span
-              className={`text-xs bk:text-sm leading-tight font-semibold ${
-                s.done ? 'text-amber-700' : i === current ? 'text-indigo-700' : 'text-indigo-300'
-              }`}
-            >
-              {s.label}
-            </span>
-          </li>
+      <p className="font-serif italic text-indigo-500/90 text-sm bk:text-base leading-snug">
+        Du kan begynne å lese.
+        <br />
+        Bildet kommer straks.
+      </p>
+      <div className="flex gap-1.5" aria-hidden="true">
+        {done.map((d, i) => (
+          <span
+            key={i}
+            className={`w-1.5 h-1.5 rounded-full transition-colors duration-500 ${
+              d ? 'bg-indigo-400' : i === current ? 'bg-indigo-300 magiboka-pulse' : 'bg-indigo-200'
+            }`}
+          />
         ))}
-      </ol>
+      </div>
     </div>
   );
 };
@@ -137,10 +117,6 @@ export const IllustrationLoader: React.FC<{ hero?: LoaderHero }> = ({ hero }) =>
         0%, 100% { transform: translateY(0); }
         50%      { transform: translateY(-6px); }
       }
-      @keyframes magiboka-ring {
-        0%   { transform: scale(1); opacity: 0.8; }
-        100% { transform: scale(1.45); opacity: 0; }
-      }
       .magiboka-bloom { animation: magiboka-bloom 4.5s ease-in-out infinite; }
       .magiboka-stroke {
         stroke-dasharray: 220;
@@ -150,10 +126,8 @@ export const IllustrationLoader: React.FC<{ hero?: LoaderHero }> = ({ hero }) =>
       .magiboka-pencil { animation: magiboka-pencil 8s ease-in-out infinite; }
       .magiboka-pulse  { animation: magiboka-pulse 2.2s ease-in-out infinite; }
       .magiboka-float  { animation: magiboka-float 3s ease-in-out infinite; }
-      .magiboka-ring   { animation: magiboka-ring 1.6s ease-out infinite; }
       @media (prefers-reduced-motion: reduce) {
-        .magiboka-float, .magiboka-ring { animation: none; }
-        .magiboka-ring { display: none; }
+        .magiboka-float { animation: none; }
       }
     `}</style>
 
@@ -185,6 +159,6 @@ export const IllustrationLoader: React.FC<{ hero?: LoaderHero }> = ({ hero }) =>
       style={{ top: '60%', left: '20%', background: 'rgba(200,230,200,0.55)', animationDelay: '3.0s' }}
     />
 
-    {hero ? <HeroSteps hero={hero} /> : <Sketch />}
+    {hero ? <HeroWait hero={hero} /> : <Sketch />}
   </div>
 );

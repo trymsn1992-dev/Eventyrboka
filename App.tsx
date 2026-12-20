@@ -366,8 +366,8 @@ const App: React.FC = () => {
   const sheetRef = useRef<Promise<string | undefined> | null>(null);
   // The same sheet once it has arrived, so it can follow the story to Vipps and back.
   const sheetValue = useRef<string | undefined>(undefined);
-  // True once the sheet is done (or failed): step 2 of the 1-2-3 shown while
-  // a picture is drawn (components/IllustrationLoader.tsx).
+  // True once the sheet is done (or failed): the second of the three dots
+  // shown while a picture is drawn (components/IllustrationLoader.tsx).
   const [heroReady, setHeroReady] = useState(false);
   // Next-page requests, keyed by run + branch point + choice.
   const branchCache = useRef(new Map<string, Promise<StorySegment>>());

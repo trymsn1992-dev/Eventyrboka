@@ -59,7 +59,7 @@ interface BookPageProps {
   // The choice that led to this page, shown as "Du valgte: …" above the text.
   arrivedVia?: string;
   isGenerating: boolean;
-  // The hero, shown with a 1-2-3 while the page's picture is drawn.
+  // The hero, shown while the page's picture is drawn.
   hero?: LoaderHero;
   pageNumber: number;
   totalPages?: number; // Total estimated pages
