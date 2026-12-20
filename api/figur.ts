@@ -15,7 +15,15 @@
 // What was written about the hero is signed into a token (see _lib/hero.ts).
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { Type } from "@google/genai";
-import { ai, artStyleFor, FRAMING_RULE, parseDataUrl } from "./_lib/gemini.js";
+import {
+  ai,
+  artStyleFor,
+  FRAMING_RULE,
+  IMAGE_CONFIG,
+  IMAGE_MODEL,
+  parseDataUrl,
+  pictureFrom,
+} from "./_lib/gemini.js";
 import { getClientIp, rateLimit } from "./_lib/rate-limit.js";
 import {
   outOfWishes,
@@ -277,19 +285,13 @@ no props the character does not carry, no other characters, no text. Just the ch
     const sheetResponse = await withRetry(
       () =>
         ai.models.generateContent({
-          model: "gemini-2.5-flash-image",
+          model: IMAGE_MODEL,
           contents: { parts: [{ inlineData: photo }, { text: sheetPrompt }] },
-          config: { imageConfig: { aspectRatio: "3:4" } },
+          config: IMAGE_CONFIG,
         }),
       { timeoutMs: 30_000 }
     );
-    let sheet: string | null = null;
-    for (const part of sheetResponse.candidates?.[0]?.content?.parts || []) {
-      if (part.inlineData?.data) {
-        sheet = `data:${part.inlineData.mimeType || "image/png"};base64,${part.inlineData.data}`;
-        break;
-      }
-    }
+    const sheet = pictureFrom(sheetResponse);
     if (!sheet) {
       await refund();
       return res

@@ -3,6 +3,9 @@ import {
   ai,
   artStyleFor,
   FRAMING_RULE,
+  IMAGE_CONFIG,
+  IMAGE_MODEL,
+  pictureFrom,
 } from "./_lib/gemini.js";
 import { heroBible, openHero } from "./_lib/hero.js";
 import { getClientIp, rateLimit } from "./_lib/rate-limit.js";
@@ -91,25 +94,13 @@ no props the character does not carry, no other characters. Just the character o
 
     const response = await withRetry(() =>
       ai.models.generateContent({
-        model: "gemini-2.5-flash-image",
+        model: IMAGE_MODEL,
         contents: { parts: [{ text: sheetPrompt }] },
-        config: {
-          imageConfig: {
-            aspectRatio: "3:4",
-          },
-        },
+        config: IMAGE_CONFIG,
       })
     );
 
-    for (const part of response.candidates?.[0]?.content?.parts || []) {
-      if (part.inlineData) {
-        return res.status(200).json({
-          base64: `data:image/png;base64,${part.inlineData.data}`,
-        });
-      }
-    }
-
-    return res.status(200).json({ base64: null });
+    return res.status(200).json({ base64: pictureFrom(response) });
   } catch (error) {
     console.error("Character sheet error:", error);
     return res.status(500).json({ error: "Kunne ikke lage karakter-arket." });

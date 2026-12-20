@@ -1,4 +1,9 @@
-import { GoogleGenAI } from "@google/genai";
+import {
+  GoogleGenAI,
+  ThinkingLevel,
+  type GenerateContentConfig,
+  type GenerateContentResponse,
+} from "@google/genai";
 
 const apiKey = process.env.GEMINI_API_KEY;
 
@@ -8,6 +13,28 @@ if (!apiKey) {
 }
 
 export const ai = new GoogleGenAI({ apiKey });
+
+// The model for every picture: character sheets, pages and heroes made from
+// a photo. Minimal thinking keeps it fast — about 8 s a picture in a test on
+// 2026-12-20, against up to 18 s with Google's default thinking, which also
+// comes close to the 20 s per-attempt timeout in retry.ts.
+export const IMAGE_MODEL = "gemini-nano-banana-3";
+export const IMAGE_CONFIG: GenerateContentConfig = {
+  imageConfig: { aspectRatio: "3:4" },
+  thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+};
+
+// The finished picture in a response, as a data URL, or null if there is
+// none. Skips pictures the model drew while thinking, and keeps the real file
+// type: this model sends JPEG, not PNG.
+export function pictureFrom(response: GenerateContentResponse): string | null {
+  for (const part of response.candidates?.[0]?.content?.parts || []) {
+    if (part.inlineData?.data && !part.thought) {
+      return `data:${part.inlineData.mimeType || "image/png"};base64,${part.inlineData.data}`;
+    }
+  }
+  return null;
+}
 
 export const ART_STYLE =
   "children's book illustration, watercolor and ink style, soft pastel colors, clean white background, whimsical, cute, consistent character scale across pages";
