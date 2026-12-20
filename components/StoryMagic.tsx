@@ -36,21 +36,21 @@ const SPARKS = [-1, 1].flatMap(side =>
   }))
 );
 
+// What is said while the story is made, one after the other.
+export const storyMessages = (character: string): string[] => [
+  `${character} gjør seg klar …`,
+  'Lærepengen flettes inn i eventyret …',
+  'Koker sammen litt magi …',
+  'Spisser blyantene …',
+  'Skriver så blekket spruter …',
+  'Første side er snart klar …',
+];
+
 export const StoryMagic: React.FC<{ options: StoryOptions }> = ({ options }) => {
   const hero = heroPicture(options);
   const moral = MORAL_ART[options.metaphor];
 
-  const messages = useMemo(
-    () => [
-      `${options.character} gjør seg klar …`,
-      'Lærepengen flettes inn i eventyret …',
-      'Koker sammen litt magi …',
-      'Spisser blyantene …',
-      'Skriver så blekket spruter …',
-      'Første side er snart klar …',
-    ],
-    [options.character]
-  );
+  const messages = useMemo(() => storyMessages(options.character), [options.character]);
   const [step, setStep] = useState(0);
   useEffect(() => {
     const timer = window.setInterval(() => setStep(s => s + 1), 3200);

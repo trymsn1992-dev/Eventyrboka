@@ -13,15 +13,17 @@
       // of someone who has switched. App.tsx reads the class on mount and
       // keeps it in sync with the chosen theme.
       //
-      // `bk:` is the open book: wide screens, and a folding phone that is
-      // opened (html.fold-open, set by services/fold.ts). `fold:` is only
-      // the opened folding phone.
+      // `bk:` is the open book: wide screens, and an iPhone Duo opened and
+      // held wide (html.duo-open, set by services/duo.ts). `duo:` is only the
+      // opened iPhone Duo, and `duoup:` only the iPhone Duo opened but held
+      // upright.
       tailwind.config = {
         darkMode: 'class',
         plugins: [
           function (api) {
-            api.addVariant('bk', ['@media (min-width: 1024px)', 'html.fold-open &']);
-            api.addVariant('fold', 'html.fold-open &');
+            api.addVariant('bk', ['@media (min-width: 1024px)', 'html.duo-open &']);
+            api.addVariant('duo', 'html.duo-open &');
+            api.addVariant('duoup', 'html.duo-upright &');
           },
         ],
       };
@@ -170,6 +172,93 @@
       @keyframes turnEdge {
         0%, 100% { opacity: 0; }
         20%, 80% { opacity: 1; }
+      }
+      /* The iPhone Duo, opened and held wide (services/duo.ts): the book lies
+         open across the big screen, and the fold is its spine. */
+      html.duo-open .turn-front,
+      html.duo-open .turn-shadow { border-radius: 0 10px 10px 0; }
+      /* The pages dip into the spine: darker towards the fold on both sides,
+         with a thin crease where they meet. */
+      .duo-gutter {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 50%;
+        width: 120px;
+        margin-left: -60px;
+        pointer-events: none;
+        z-index: 10;
+        background: linear-gradient(to right,
+          rgba(60,40,10,0) 0%,
+          rgba(60,40,10,0.05) 28%,
+          rgba(60,40,10,0.16) 44%,
+          rgba(40,25,5,0.34) 49.6%,
+          rgba(40,25,5,0.34) 50.4%,
+          rgba(60,40,10,0.16) 56%,
+          rgba(60,40,10,0.05) 72%,
+          rgba(60,40,10,0) 100%);
+      }
+      /* The other pages of the book, peeking out along its outer edges. */
+      .duo-edges::before,
+      .duo-edges::after {
+        content: '';
+        position: absolute;
+        top: 3px;
+        bottom: 3px;
+        width: 5px;
+        pointer-events: none;
+        background: repeating-linear-gradient(to right, #e9e1cd 0 1px, #fbf7ee 1px 2px);
+      }
+      .duo-edges::before { left: -5px; border-radius: 4px 0 0 4px; }
+      .duo-edges::after { right: -5px; border-radius: 0 4px 4px 0; }
+      /* The corner of the right-hand page, lifted: «Bla om». */
+      .duo-corner {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        z-index: 20;
+        align-items: flex-end;
+        gap: 8px;
+        padding: 0;
+        border: 0;
+        background: none;
+        text-align: right;
+        cursor: pointer;
+      }
+      .duo-corner-say { padding: 0 0 12px 12px; line-height: 1.25; }
+      .duo-ear {
+        position: relative;
+        flex: none;
+        width: 56px;
+        height: 56px;
+        overflow: hidden;
+        border-bottom-right-radius: 6px;
+        transform-origin: 100% 100%;
+        animation: duo-ear 2.6s ease-in-out infinite;
+      }
+      /* Under the corner: the next page, in the corner's shadow. */
+      .duo-ear::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(to top left, #f2e9d5 25%, #c9b994 50%);
+        clip-path: polygon(100% 0, 100% 100%, 0 100%);
+      }
+      /* The corner itself, folded back. */
+      .duo-ear::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(to bottom right, #fbf6ea 0%, #e3d5b4 48%, #b8a67e 50%);
+        clip-path: polygon(0 0, 100% 0, 0 100%);
+      }
+      .duo-corner:active .duo-ear { transform: scale(1.4); animation: none; }
+      @keyframes duo-ear {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.25); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .duo-ear { animation: none; }
       }
       /* A little stardust drifting down from the edge. */
       .turn-star {

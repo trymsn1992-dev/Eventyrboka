@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { SetupScreen } from './components/SetupScreen';
 import { BookPage } from './components/BookPage';
 import { ProfileScreen, SaveState } from './components/ProfileScreen';
@@ -50,8 +50,8 @@ import {
   insightWho,
 } from './services/insight';
 import { logEvent, logStoryStarted } from './services/analytics';
-import { useFold } from './services/fold';
-import { FoldCover } from './components/FoldCover';
+import { currentDuo, noteFoldTurn, noteTurnHint, turnHintWanted, useDuo } from './services/duo';
+import { DuoBook } from './components/DuoBook';
 import { AlertCircle, CheckCircle2, Loader2, MessageSquare, Sun, Moon } from 'lucide-react';
 
 const FEEDBACK_URL = 'https://grinas.typeform.com/to/sFjrTX2j';
@@ -129,9 +129,6 @@ const App: React.FC = () => {
   const toggleTheme = () => {
     setTheme(prev => {
       const next = prev === 'dark' ? 'light' : 'dark';
-      if (typeof document !== 'undefined') {
-        document.documentElement.classList.toggle('dark', next === 'dark');
-      }
       try {
         localStorage.setItem('magiboka_theme', next);
       } catch {
@@ -661,11 +658,8 @@ const App: React.FC = () => {
     window.scrollTo({ top: 0 });
   };
 
-  const handleChoice = (choice: Choice) => {
-    const i = currentPageIndex;
-    const seg = segments[i];
-    const k = seg ? seg.choices.indexOf(choice) : -1;
-    if (!seg || k < 0 || waitingFor) return;
+  // Turn from page `i` to the page behind its choice `k`.
+  const goTo = (i: number, k: number, label: string) => {
     // Re-reading a saved story along the same path — or a story saved before
     // choices mattered, where every choice led to the same page: just turn.
     const prior = chosenByPage[i];
@@ -674,7 +668,21 @@ const App: React.FC = () => {
       setCurrentPageIndex(i + 1);
       return;
     }
-    void goToBranch(i, k, choice.text);
+    void goToBranch(i, k, label);
+  };
+
+  const handleChoice = (choice: Choice) => {
+    const i = currentPageIndex;
+    const seg = segments[i];
+    const k = seg ? seg.choices.indexOf(choice) : -1;
+    if (!seg || k < 0 || waitingFor) return;
+    // The open book on an iPhone Duo: the choice is made, and then the page
+    // is turned (below).
+    if (duoPicks) {
+      pickOnDuo(i, k, choice.text);
+      return;
+    }
+    goTo(i, k, choice.text);
   };
 
   // Parent escape hatch: the next page becomes the ending.
@@ -1022,15 +1030,104 @@ const App: React.FC = () => {
 
   const isReading = view === 'reading';
 
-  // On a phone that folds, the story waits behind its cover until the phone
-  // is opened (services/fold.ts). «Les her likevel» reads it folded after all.
-  const fold = useFold();
-  const [readFolded, setReadFolded] = useState(false);
-  useEffect(() => setReadFolded(false), [storyMeta?.seed]);
+  // On an iPhone Duo the story is a book (services/duo.ts, components/DuoBook.tsx).
+  // Folded, the outer screen is its cover: the story is made in front of it,
+  // and waits behind it until the phone is opened. Opened and held wide, the
+  // shut book lies on the right half and opens around the fold. Every other
+  // screen reads as before.
+  const duo = useDuo();
+  const duoBook = duo === 'closed' || duo === 'open';
+  // 'shut': the cover is closed over the story. 'open': the story is read.
+  const [cover, setCover] = useState<'shut' | 'open'>('shut');
+  // The phone was unfolded while the book was ready: that opens it at once.
+  // (Opened already, the book is opened with a tap.)
+  const [unfolded, setUnfolded] = useState(false);
+  // The book has been read: folded again, it says «les videre».
+  const [readBefore, setReadBefore] = useState(false);
+  // On the open book the reader picks, and then turns the page: with «Bla
+  // om», with another tap on the same choice, or by folding the phone shut
+  // and opening it again. Folded, the page turns behind the cover, and the
+  // book opens on the new page.
+  const [picked, setPicked] = useState<{ page: number; choice: number; label: string } | null>(null);
+  // The page was turned by folding the phone: the choice, for the cover.
+  const [foldTurn, setFoldTurn] = useState<string | null>(null);
+  // Say under «Bla om» that folding turns the page too (the first few times).
+  const [turnHint, setTurnHint] = useState(false);
+  // A new story is a shut book, unless the phone is held upright. (Before the
+  // first paint, so it never shows open for a moment.)
+  useLayoutEffect(() => {
+    const now = currentDuo();
+    setCover(now === 'closed' || now === 'open' ? 'shut' : 'open');
+    setUnfolded(false);
+    setReadBefore(false);
+    setPicked(null);
+    setFoldTurn(null);
+  }, [storyMeta?.seed]);
+  useEffect(() => {
+    if (cover !== 'open') return;
+    setFoldTurn(null);
+    if (isReading) setReadBefore(true);
+  }, [cover, isReading]);
+  // A pick belongs to its page.
+  useEffect(() => {
+    setPicked(prev => (prev && prev.page !== currentPageIndex ? null : prev));
+  }, [currentPageIndex]);
+  const duoPicks = duo === 'open' && cover === 'open';
+  const turnPicked = (byFolding = false) => {
+    if (!picked) return;
+    setPicked(null);
+    if (picked.page !== currentPageIndex) return;
+    if (byFolding) {
+      setFoldTurn(picked.label);
+      noteFoldTurn();
+    }
+    goTo(picked.page, picked.choice, picked.label);
+  };
+  const pickOnDuo = (i: number, k: number, label: string) => {
+    // The same choice again: that turns the page.
+    if (picked && picked.page === i && picked.choice === k) {
+      turnPicked();
+      return;
+    }
+    if (!picked) {
+      setTurnHint(turnHintWanted());
+      noteTurnHint();
+    }
+    setPicked({ page: i, choice: k, label });
+  };
+  const lastDuo = useRef(duo);
+  useLayoutEffect(() => {
+    const before = lastDuo.current;
+    lastDuo.current = duo;
+    if (before === duo) return;
+    if (duo === 'closed') {
+      // Folding the phone shuts the book. After a pick, that turns the page.
+      setCover('shut');
+      setUnfolded(false);
+      turnPicked(true);
+    } else if (duo === 'open') {
+      if (before === 'closed') setUnfolded(true);
+    } else {
+      // Held upright (or not seen as a Duo): read as on any phone, where a
+      // choice turns the page at once.
+      setCover('open');
+      turnPicked();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [duo]);
+  const duoMaking = duoBook && view === 'setup' && isLoading && Boolean(options);
+  const duoShut = duoBook && isReading && Boolean(currentSegment) && cover === 'shut';
   const coverTitle = bookExtras?.title || (options ? `Eventyret om ${options.character}` : 'Magiboka');
+  // The open book on the Duo is paper, also in the dark: around it, the table
+  // keeps the chosen theme.
+  const paperBook = isReading && duo === 'open';
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark' && !paperBook);
+  }, [theme, paperBook]);
+  const table = theme === 'dark' ? '#15161a' : '#e8e6e1';
 
   return (
-    <div className={`min-h-screen ${isReading ? 'bk:h-screen bk:overflow-hidden' : ''} bg-[#e8e6e1] dark:bg-[#15161a] text-gray-900 dark:text-gray-100 transition-colors flex flex-col`}>
+    <div className={`min-h-screen ${isReading ? 'bk:h-screen duo:h-[100dvh] duo:min-h-0 bk:overflow-hidden' : ''} ${paperBook && theme === 'dark' ? 'bg-[#15161a]' : 'bg-[#e8e6e1] dark:bg-[#15161a]'} text-gray-900 dark:text-gray-100 transition-colors flex flex-col`}>
       {/* Chrome (the header) only outside the story.
           Reading gets the full viewport for the book, with a small
           floating Hjem button in the corner as the only control. */}
@@ -1133,7 +1230,7 @@ const App: React.FC = () => {
         </div>
       )}
 
-      <main className={`flex-grow flex items-center justify-center relative ${isReading ? 'bk:p-4 fold:p-2 fold:items-end' : 'p-4 md:p-8 items-start'}`}>
+      <main className={`flex-grow flex items-center justify-center relative ${isReading ? 'bk:p-4 duo:p-[6px]' : 'p-4 md:p-8 items-start'}`}>
         {error && (
            <div className="fixed top-20 left-1/2 transform -translate-x-1/2 z-50 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded flex items-center shadow-lg">
              <AlertCircle className="w-5 h-5 mr-2" />
@@ -1204,7 +1301,26 @@ const App: React.FC = () => {
         )}
 
         {/* While a new story is made: the picked hero and moral become a fairy tale. */}
-        {view === 'setup' && isLoading && options && <StoryMagic options={options} />}
+        {view === 'setup' && isLoading && options && !duoMaking && <StoryMagic options={options} />}
+
+        {/* The book on an iPhone Duo: the same one while the story is made
+            and when it is ready, so the one moment runs into the next. */}
+        {(duoMaking || duoShut) && (
+          <DuoBook
+            screen={duo === 'closed' ? 'outer' : 'inner'}
+            stage={duoMaking ? 'making' : duo === 'open' && unfolded ? 'unfolded' : 'ready'}
+            options={options}
+            title={coverTitle}
+            again={readBefore}
+            turned={foldTurn && !error ? { label: foldTurn, writing: Boolean(waitingFor) } : null}
+            table={table}
+            onReadHere={() => setCover('open')}
+            onOpened={() => {
+              setCover('open');
+              setUnfolded(false);
+            }}
+          />
+        )}
 
         {isReading ? null : account.innlogget && !account.plan ? (
           // First time after login: choose Gratis or Pro.
@@ -1283,15 +1399,6 @@ const App: React.FC = () => {
           />
         ) : null}
 
-        {isReading && currentSegment && fold !== 'none' && !(fold === 'closed' && readFolded) && (
-          <FoldCover
-            key={storyMeta?.seed ?? 'bok'}
-            fold={fold}
-            title={coverTitle}
-            onReadClosed={() => setReadFolded(true)}
-          />
-        )}
-
         {isReading && printing && <PrintDialog story={printing} onClose={() => setPrinting(null)} />}
 
         {isReading && (
@@ -1304,6 +1411,9 @@ const App: React.FC = () => {
               onPrint={handlePrintStory}
               onWrapUp={bookExtras?.linear ? undefined : handleWrapUp}
               waitingFor={waitingFor}
+              picked={picked?.page === currentPageIndex ? picked.choice : null}
+              onTurn={() => turnPicked()}
+              turnHint={turnHint}
               arrivedVia={arrivedVia}
               isGenerating={isLoading}
               hero={

@@ -7,7 +7,7 @@ import { generateSpeech } from '../services/geminiService';
 import { IllustrationLoader, type LoaderHero } from './IllustrationLoader';
 import { logEvent } from '../services/analytics';
 import { insightError, insightRated, insightReadAloud } from '../services/insight';
-import { currentFold, useFold } from '../services/fold';
+import { currentDuo, useDuo } from '../services/duo';
 
 const FEEDBACK_URL = 'https://grinas.typeform.com/to/sFjrTX2j';
 
@@ -50,6 +50,12 @@ interface BookPageProps {
   // Label of the choice whose page is still being written. While set, the
   // choices are replaced by a "Neste side blir til…" indicator.
   waitingFor?: string | null;
+  // The open book on an iPhone Duo: the choice picked on this page, which
+  // waits for the page to be turned. «Bla om» (onTurn) turns it; so does
+  // folding the phone (App.tsx). turnHint: say so under «Bla om».
+  picked?: number | null;
+  onTurn?: () => void;
+  turnHint?: boolean;
   // The choice that led to this page, shown as "Du valgte: …" above the text.
   arrivedVia?: string;
   isGenerating: boolean;
@@ -76,6 +82,9 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
   onPrint,
   onWrapUp,
   waitingFor,
+  picked = null,
+  onTurn,
+  turnHint = false,
   arrivedVia,
   isGenerating,
   hero,
@@ -107,13 +116,14 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
   const [chunksRevealed, setChunksRevealed] = useState(1);
   // Desktop readers get the whole paragraph; the sentence-at-a-time frame is
   // for small screens where text has to compete with the illustration.
-  // An opened folding phone is read like a desktop: the book lies open.
-  // (The `bk:` styles are the wide-screen ones; see index.html.)
-  const fold = useFold();
+  // An iPhone Duo opened and held wide is read like a desktop: the book lies
+  // open, with the fold as its spine (services/duo.ts). The `bk:` styles are
+  // the open book's, `duo:` only the Duo's; see index.html.
+  const duo = useDuo();
   const [isWide, setIsDesktop] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
   );
-  const isDesktop = isWide || fold === 'open';
+  const isDesktop = isWide || duo === 'open';
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const mql = window.matchMedia('(min-width: 1024px)');
@@ -441,19 +451,21 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
     {/* The page turn on wide screens is built here (see BookPage below),
         outside the book, so the lifted page is not cut off at its edges. */}
     <div data-turn-layer aria-hidden="true" className="turn-layer" />
-    <div data-book className="relative flex flex-col bk:flex-row w-full bk:h-[90vh] fold:h-[calc(100dvh-4rem)] h-auto bg-[#fdfbf7] dark:bg-gray-800 bk:rounded-r-3xl bk:rounded-l-md fold:rounded-2xl book-shadow bk:overflow-hidden bk:border-r-4 fold:border-r-0 border-gray-200 dark:border-gray-700">
+    {/* On the Duo: the other pages of the book, along its outer edges. */}
+    <div aria-hidden="true" className="hidden duo:block duo-edges absolute inset-0 pointer-events-none" />
+    <div data-book className="relative flex flex-col bk:flex-row w-full bk:h-[90vh] duo:h-[calc(100dvh-12px)] h-auto bg-[#fdfbf7] dark:bg-gray-800 bk:rounded-r-3xl bk:rounded-l-md duo:rounded-[6px] book-shadow duo:shadow-[0_12px_32px_rgba(0,0,0,0.45)] bk:overflow-hidden bk:border-r-4 duo:border-r-0 border-gray-200 dark:border-gray-700">
 
       {/* Book Spine visual - Hidden on Mobile to save space */}
-      <div className="hidden bk:block fold:hidden absolute left-0 top-0 bottom-0 w-6 md:w-10 bg-gradient-to-r from-gray-300 via-gray-100 to-[#fdfbf7] dark:from-gray-950 dark:via-gray-900 dark:to-gray-800 z-10 shadow-inner"></div>
-      {/* A folding phone has its fold down the middle: that is the spine. */}
-      <div aria-hidden="true" className="hidden fold:block absolute inset-y-0 left-1/2 -ml-5 w-10 z-10 pointer-events-none bg-gradient-to-r from-transparent via-black/15 to-transparent"></div>
+      <div className="hidden bk:block duo:hidden absolute left-0 top-0 bottom-0 w-6 md:w-10 bg-gradient-to-r from-gray-300 via-gray-100 to-[#fdfbf7] dark:from-gray-950 dark:via-gray-900 dark:to-gray-800 z-10 shadow-inner"></div>
+      {/* The Duo has its fold down the middle: that is the spine. */}
+      <div aria-hidden="true" className="hidden duo:block duo-gutter" />
       
       {/* Content Container */}
       
         {/* Left Page: Illustration (Top on Mobile) */}
-        <div data-book-left className={`w-full ${isGenerating ? 'bk:w-3/5' : 'bk:w-1/2'} bk:p-8 fold:p-4 bk:ml-10 fold:ml-0 z-0 flex items-center justify-center bg-opacity-50 relative bk:border-r border-gray-200 dark:border-gray-700 border-dashed bk:page-curl bg-indigo-50/30 dark:bg-indigo-950/20 transition-all duration-500 ease-out`}>
-          <div className="w-full h-full flex flex-col items-center justify-center bk:border-4 bk:border-double bk:border-indigo-100 dark:bk:border-indigo-900 bk:rounded-lg bk:p-6 fold:p-3 bk:bg-white dark:bk:bg-gray-900 bk:shadow-inner">
-             <div className={`relative w-full flex-none bk:flex-1 bg-white dark:bg-gray-900 bk:bg-gray-50 dark:bk:bg-gray-900 bk:rounded-md overflow-hidden flex items-center justify-center bk:shadow-none min-h-[280px] ${isGenerating ? 'h-[70vh]' : 'h-[58vh]'} max-h-[133.34vw] bk:h-auto bk:max-h-full transition-all duration-500 ease-out`}>
+        <div data-book-left className={`w-full ${isGenerating ? 'bk:w-3/5' : 'bk:w-1/2'} duo:w-1/2 bk:p-8 duo:px-6 duo:pt-12 duo:pb-3 bk:ml-10 duo:ml-0 z-0 flex items-center justify-center bg-opacity-50 relative bk:border-r duo:border-r-0 border-gray-200 dark:border-gray-700 border-dashed bk:page-curl bg-indigo-50/30 dark:bg-indigo-950/20 duo:bg-transparent transition-all duration-500 ease-out duo:transition-none`}>
+          <div className="w-full h-full flex flex-col items-center justify-center bk:border-4 bk:border-double bk:border-indigo-100 dark:bk:border-indigo-900 bk:rounded-lg bk:p-6 duo:p-0 duo:border-0 duo:rounded-none bk:bg-white dark:bk:bg-gray-900 duo:bg-transparent bk:shadow-inner duo:shadow-none">
+             <div className={`relative w-full flex-none bk:flex-1 bg-white dark:bg-gray-900 bk:bg-gray-50 dark:bk:bg-gray-900 duo:bg-transparent bk:rounded-md overflow-hidden duo:overflow-visible flex items-center justify-center bk:shadow-none min-h-[280px] duo:min-h-0 ${isGenerating ? 'h-[70vh]' : 'h-[58vh]'} max-h-[133.34vw] bk:h-auto bk:max-h-full transition-all duration-500 ease-out`}>
                 {/* The loader stays mounted while the image loads so the
                     animation keeps running; it fades out as the image fades in. */}
                 <div
@@ -467,18 +479,21 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
                     alt={segment.illustrationPrompt}
                     // On a phone the picture fills the width; a little is cut
                     // off top and bottom rather than leaving bars at the sides.
-                    className="relative w-full h-full object-cover bk:object-contain"
+                    // (Not on the Duo held upright: its screen is too wide for
+                    // that, so the whole picture is shown.) On the Duo's open
+                    // book it is a plate on the left-hand page.
+                    className="relative w-full h-full object-cover bk:object-contain duoup:object-contain duo:w-auto duo:max-w-full duo:rounded-[3px] duo:shadow-[0_2px_12px_rgba(60,40,10,0.28)]"
                   />
                 )}
              </div>
-             <div className="my-2 bk:mb-0 bk:mt-4 text-indigo-300 text-xs bk:text-sm font-serif italic text-center">
+             <div className="my-2 bk:mb-0 bk:mt-4 duo:mt-2 text-indigo-300 duo:text-[#a3967c] text-xs bk:text-sm duo:text-xs font-serif italic text-center">
                 Side {pageNumber}
              </div>
           </div>
         </div>
 
         {/* Right Page: Text and Choices (Bottom on Mobile) */}
-        <div data-book-right className={`w-full ${isGenerating ? 'bk:w-2/5' : 'bk:w-1/2'} bg-[#fdfbf7] dark:bg-gray-800 relative flex flex-col bk:h-full transition-all duration-500 ease-out`}>
+        <div data-book-right className={`w-full ${isGenerating ? 'bk:w-2/5' : 'bk:w-1/2'} duo:w-1/2 bg-[#fdfbf7] dark:bg-gray-800 relative flex flex-col bk:h-full transition-all duration-500 ease-out duo:transition-none`}>
 
           {/* Waiting Panel - only when generating with no choice picked yet
               (legacy fallback; the Neste-side button handles the main case). */}
@@ -543,9 +558,9 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
           
           {/* Scrollable content container (hidden while next page is generating) */}
           {!isGenerating && (
-          <div className="flex-1 px-4 pt-2 pb-6 bk:p-12 fold:p-5 bk:overflow-y-auto" ref={textContainerRef}>
+          <div className="flex-1 px-4 pt-2 pb-6 bk:p-12 duo:px-8 duo:pt-8 duo:pb-4 bk:overflow-y-auto duo:flex duo:flex-col" ref={textContainerRef}>
             
-            <div className="mb-6 bk:mb-10">
+            <div className="mb-6 bk:mb-10 duo:mb-4">
               <style>{`
                 @keyframes chunkSwap { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
                 @keyframes nudgeDown { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
@@ -553,14 +568,14 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
               `}</style>
               {isDesktop ? (
                 // Desktop: full paragraph, no tap-to-advance, no progress dots.
-                <div className="rounded-2xl px-5 py-6 bk:px-7 bk:py-8 fold:px-2 fold:py-3">
+                <div className="rounded-2xl px-5 py-6 bk:px-7 bk:py-8 duo:p-0">
                   {arrivedVia && (
                     <p className="text-[11px] bk:text-xs uppercase tracking-widest text-indigo-400 font-bold mb-3">
                       Du valgte: {arrivedVia}
                     </p>
                   )}
                   <p
-                    className="font-serif text-gray-800 dark:text-gray-100 leading-relaxed text-xl bk:text-2xl fold:text-xl first-letter:text-5xl bk:first-letter:text-6xl fold:first-letter:text-5xl first-letter:font-bold first-letter:text-indigo-600 dark:first-letter:text-indigo-300 first-letter:float-left first-letter:mr-3 first-letter:-mt-2"
+                    className="font-serif text-gray-800 dark:text-gray-100 duo:text-[#2b2318] leading-relaxed text-xl bk:text-2xl duo:text-[19px] duo:leading-[1.6] first-letter:text-5xl bk:first-letter:text-6xl duo:first-letter:text-[52px] first-letter:font-bold first-letter:text-indigo-600 dark:first-letter:text-indigo-300 duo:first-letter:text-indigo-700 first-letter:float-left first-letter:mr-3 first-letter:-mt-2"
                     style={{ whiteSpace: 'pre-line' }}
                   >
                     {activeSource}
@@ -679,7 +694,7 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
               )}
               {/* Les høyt sits under the text frame now so it does not compete
                   with the illustration for attention at the top. */}
-              <div className="mt-5 flex flex-col items-center gap-2">
+              <div className="mt-5 duo:mt-4 flex flex-col items-center gap-2">
                 <div className="flex flex-wrap items-center justify-center gap-2">
                 <button
                   onClick={handleReadAloud}
@@ -754,20 +769,20 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
               </div>
             </div>
 
-            <div className="mt-auto space-y-6 pb-8">
+            <div className="mt-auto space-y-6 duo:space-y-3 pb-8 duo:pb-1">
                {segment.isEnding ? (
-                <div className="text-center py-10 bg-green-50 rounded-2xl border-2 border-green-200 shadow-sm">
-                  <div className="bg-green-100 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4">
+                <div className="text-center py-10 duo:py-2 bg-green-50 duo:bg-transparent rounded-2xl border-2 duo:border-0 border-green-200 shadow-sm duo:shadow-none">
+                  <div className="bg-green-100 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4 duo:hidden">
                       <CheckCircle className="w-10 h-10 text-green-600" />
                   </div>
-                  <h3 className="text-2xl bk:text-3xl font-bold text-green-800 mb-3 font-serif">Snipp, snapp, snute!</h3>
-                  <p className="text-green-700 mb-8 text-lg">Eventyret er ute.</p>
+                  <h3 className="text-2xl bk:text-3xl duo:text-2xl font-bold text-green-800 mb-3 duo:mb-1 font-serif">Snipp, snapp, snute!</h3>
+                  <p className="text-green-700 mb-8 duo:mb-3 text-lg">Eventyret er ute.</p>
                   
-                  <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 justify-center px-4">
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 duo:gap-2 justify-center px-4 duo:px-0">
                     <Button
                       onClick={handleSaveClick}
                       variant="secondary"
-                      className="text-lg px-6 py-3 whitespace-nowrap"
+                      className="text-lg px-6 py-3 duo:text-base duo:px-3 duo:py-2 whitespace-nowrap"
                       disabled={isSaved || isSaving}
                     >
                       {isSaved ? (
@@ -788,21 +803,21 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
                       )}
                     </Button>
                     {onPrint && (
-                      <Button onClick={onPrint} variant="secondary" className="text-lg px-6 py-3 whitespace-nowrap">
+                      <Button onClick={onPrint} variant="secondary" className="text-lg px-6 py-3 duo:text-base duo:px-3 duo:py-2 whitespace-nowrap">
                         <Printer className="inline-block w-5 h-5 mr-2" />
                         Skriv ut
                       </Button>
                     )}
-                    <Button onClick={onRestart} variant="primary" className="text-lg px-6 py-3 whitespace-nowrap">
+                    <Button onClick={onRestart} variant="primary" className="text-lg px-6 py-3 duo:text-base duo:px-3 duo:py-2 whitespace-nowrap">
                       <Home className="inline-block w-5 h-5 mr-2" />
                       Hjem
                     </Button>
                   </div>
 
-                  <div className="mt-8 pt-6 border-t border-green-200">
-                    <p className="text-green-800 font-serif text-lg mb-4">Hva syntes du om eventyret?</p>
+                  <div className="mt-8 pt-6 duo:mt-3 duo:pt-2 border-t border-green-200">
+                    <p className="text-green-800 font-serif text-lg mb-4 duo:text-base duo:mb-1">Hva syntes du om eventyret?</p>
                     <div
-                      className="flex justify-center gap-1 mb-4"
+                      className="flex justify-center gap-1 mb-4 duo:mb-0"
                       onMouseLeave={() => setHoverRating(0)}
                       role="radiogroup"
                       aria-label="Vurder eventyret"
@@ -824,7 +839,7 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
                             aria-pressed={rating === star}
                           >
                             <Star
-                              className={`w-8 h-8 bk:w-10 bk:h-10 transition-colors ${
+                              className={`w-8 h-8 bk:w-10 bk:h-10 duo:w-6 duo:h-6 transition-colors ${
                                 active
                                   ? 'fill-yellow-400 text-yellow-400'
                                   : 'fill-transparent text-gray-300'
@@ -864,9 +879,9 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
                     <p className="text-[11px] bk:text-xs uppercase tracking-widest text-indigo-400 font-bold text-center">
                       Du valgte: {waitingFor}
                     </p>
-                    <div className="w-full p-4 bk:p-5 rounded-xl bk:rounded-2xl border-2 bg-white border-indigo-100 text-gray-400 dark:bg-gray-700 dark:border-indigo-900 dark:text-gray-300 cursor-wait">
+                    <div className="w-full p-4 bk:p-5 duo:p-3 rounded-xl bk:rounded-2xl border-2 bg-white border-indigo-100 text-gray-400 dark:bg-gray-700 dark:border-indigo-900 dark:text-gray-300 cursor-wait">
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-lg bk:text-xl font-serif">
+                        <span className="font-bold text-lg bk:text-xl duo:text-base font-serif">
                           {waitingFor === 'Avslutt historien' ? 'Siste side blir til…' : 'Neste side blir til…'}
                         </span>
                         <div className="rounded-full p-2 shrink-0 bg-indigo-50 dark:bg-gray-600">
@@ -877,22 +892,26 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
                   </div>
                 ) : (
                 <div className="space-y-4" ref={choicesRef}>
-                  <p className="text-xs bk:text-sm uppercase tracking-widest text-indigo-400 font-bold mb-4 text-center">
+                  <p className="text-xs bk:text-sm duo:text-[11px] uppercase tracking-widest text-indigo-400 font-bold mb-4 duo:mb-2 text-center">
                     {/* Page 1's choice is about looks (weather, a colour), not an action. */}
                     — {pageNumber === 1 ? 'Hva velger du?' : 'Hva vil du gjøre?'} —
                   </p>
+                  <div className="space-y-4 duo:space-y-0 duo:grid duo:grid-cols-2 duo:gap-3">
                   {segment.choices.map((choice, idx) => (
                     <button
                       key={idx}
                       onClick={() => onChoice(choice)}
-                      className={`w-full group relative p-4 bk:p-5 bg-white dark:bg-gray-700 border-2 ${
-                        segment.chosenIndex === idx
-                          ? 'border-indigo-400 dark:border-indigo-400'
-                          : 'border-indigo-100 dark:border-indigo-900'
-                      } rounded-xl bk:rounded-2xl hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 dark:hover:border-indigo-600 hover:shadow-lg transition-all duration-300 text-left group transform hover:-translate-y-1 active:scale-95`}
+                      aria-pressed={picked === null ? undefined : picked === idx}
+                      className={`w-full group relative p-4 bk:p-5 duo:p-3 duo:h-full bg-white dark:bg-gray-700 border-2 ${
+                        picked === idx
+                          ? 'duo:bg-indigo-50 border-indigo-500 ring-2 ring-indigo-300'
+                          : segment.chosenIndex === idx
+                            ? 'duo:bg-white/80 border-indigo-400 dark:border-indigo-400'
+                            : 'duo:bg-white/80 border-indigo-100 dark:border-indigo-900'
+                      } ${picked !== null && picked !== idx ? 'opacity-60' : ''} rounded-xl bk:rounded-2xl hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-600 dark:hover:border-indigo-600 hover:shadow-lg transition-all duration-300 text-left group transform hover:-translate-y-1 active:scale-95`}
                     >
                       <div className="flex items-center justify-between">
-                        <div className="pr-4">
+                        <div className="pr-4 duo:pr-2">
                           {/* Re-reading a saved story: mark what was picked last time. */}
                           {segment.chosenIndex === idx && (
                             <p className="flex items-center gap-1 mb-1 text-[11px] bk:text-xs uppercase tracking-widest font-bold text-indigo-500 dark:text-indigo-300">
@@ -900,18 +919,25 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
                               Valgt sist
                             </p>
                           )}
-                          <span className="font-bold text-gray-700 group-hover:text-indigo-800 dark:text-gray-100 dark:group-hover:text-white text-lg bk:text-xl font-serif">
+                          <span className="font-bold text-gray-700 group-hover:text-indigo-800 dark:text-gray-100 dark:group-hover:text-white text-lg bk:text-xl duo:text-base duo:leading-snug font-serif">
                             {choice.text}
                           </span>
                         </div>
-                        <div className="bg-indigo-100 rounded-full p-2 group-hover:bg-indigo-200 transition-colors shrink-0">
-                          <ArrowRight className="w-5 h-5 bk:w-6 bk:h-6 text-indigo-600 group-hover:translate-x-1 transition-transform" />
+                        <div className={`${picked === idx ? 'bg-indigo-600' : 'bg-indigo-100 group-hover:bg-indigo-200'} rounded-full p-2 duo:p-1.5 transition-colors shrink-0`}>
+                          {picked === idx ? (
+                            <CheckCircle className="w-5 h-5 bk:w-6 bk:h-6 duo:w-4 duo:h-4 text-white" />
+                          ) : (
+                            <ArrowRight className="w-5 h-5 bk:w-6 bk:h-6 duo:w-4 duo:h-4 text-indigo-600 group-hover:translate-x-1 transition-transform" />
+                          )}
                         </div>
                       </div>
                     </button>
                   ))}
-                  {onWrapUp && (
-                    <div className="pt-4 flex justify-center">
+                  </div>
+                  {/* Room for the lifted corner, «Bla om» (below). */}
+                  {picked !== null && <div aria-hidden="true" className="hidden duo:block h-12" />}
+                  {onWrapUp && picked === null && (
+                    <div className="pt-4 duo:pt-1 flex justify-center">
                       <button
                         onClick={onWrapUp}
                         className="text-xs bk:text-sm text-gray-400 hover:text-indigo-600 underline decoration-dotted underline-offset-4 transition-colors"
@@ -946,9 +972,26 @@ const BookPageView: React.FC<BookPageProps & { hostRef: React.RefObject<HTMLDivE
           </div>
           )}
 
+          {/* The open book on an iPhone Duo: a choice is picked, and the
+              corner of the page lifts. Tapped, the page turns. */}
+          {picked !== null && onTurn && choicesShown && (
+            <button type="button" onClick={onTurn} className="duo-corner hidden duo:flex">
+              <span className="duo-corner-say">
+                <span className="flex items-center justify-end gap-1 font-bold text-[15px] text-indigo-700">
+                  Bla om
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </span>
+                {turnHint && (
+                  <span className="block text-[11px] italic text-[#8a7d62]">eller lukk og åpne mobilen</span>
+                )}
+              </span>
+              <span className="duo-ear" aria-hidden="true" />
+            </button>
+          )}
+
           {/* Progress Bar at the very bottom */}
           {totalPages && totalPages > 0 && (
-             <div className="absolute bottom-0 left-0 w-full h-1.5 bg-gray-100 dark:bg-gray-700">
+             <div className="absolute bottom-0 left-0 w-full h-1.5 bg-gray-100 dark:bg-gray-700 duo:hidden">
                 <div 
                   className="h-full bg-gradient-to-r from-indigo-400 to-purple-400 transition-all duration-500 ease-out"
                   style={{ width: `${progress}%` }}
@@ -982,8 +1025,8 @@ const pageKeyOf = (props: BookPageProps): string => `${props.pageNumber}|${props
 const WIDE = '(min-width: 1024px)';
 const mediaMatches = (query: string): boolean =>
   typeof window !== 'undefined' && window.matchMedia(query).matches;
-// The book lies open: a wide screen, or a folding phone that is opened.
-const liesOpen = (): boolean => mediaMatches(WIDE) || currentFold() === 'open';
+// The book lies open: a wide screen, or an iPhone Duo opened and held wide.
+const liesOpen = (): boolean => mediaMatches(WIDE) || currentDuo() === 'open';
 
 // A copy of an element as it looks right now. Scrolled content keeps its
 // place: the position is noted on the copy and put back by `settle` once the
